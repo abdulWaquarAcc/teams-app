@@ -157,10 +157,10 @@
           <i data-lucide="sparkles" class="w-4 h-4"></i>
         </div>
         <h4 class="font-display font-bold text-sm text-slate-900">Enterprise Sync</h4>
-        <p class="text-xs text-slate-500 mt-1 leading-relaxed">All changes automatically persist locally in your browser.</p>
+        <p class="text-xs text-slate-500 mt-1 leading-relaxed">All changes are saved to the cloud automatically.</p>
         <div class="mt-3 flex items-center gap-2 text-[11px] font-semibold text-brand">
           <span class="w-2 h-2 rounded-full bg-brand animate-pulse"></span>
-          LocalStorage Active
+          Cloud Sync Active
         </div>
       </div>
     </aside>
@@ -617,111 +617,31 @@
     // -------------------------------------------------------------------------
     // 1. INITIAL DEMO DATASET & STATE MANAGEMENT
     // -------------------------------------------------------------------------
-    const STORAGE_KEY = 'nexusflow_crud_records_v1';
+    const API_BASE_URL = 'https://aeeg0zg13k.execute-api.ap-south-1.amazonaws.com';
 
-    const DEFAULT_RECORDS = [
-      {
-        id: 'PRJ-101',
-        name: 'Nova Design System 3.0',
-        client: 'Vanguard Digital',
-        category: 'Design Systems',
-        status: 'Active',
-        priority: 'Critical',
-        budget: 84500,
-        dueDate: '2026-12-28',
-        notes: 'Multi-brand Figma token architecture, accessible React component primitives, and automated Storybook documentation.',
-        updatedAt: '2 hours ago'
-      },
-      {
-        id: 'PRJ-102',
-        name: 'Predictive Churn Engine',
-        client: 'FinPulse Corp',
-        category: 'AI & Data',
-        status: 'Active',
-        priority: 'High',
-        budget: 125000,
-        dueDate: '2027-01-15',
-        notes: 'Real-time customer telemetry pipeline with gradient-boosted retention scoring and automated CRM webhook triggers.',
-        updatedAt: '5 hours ago'
-      },
-      {
-        id: 'PRJ-103',
-        name: 'Zero-Trust Mesh Migration',
-        client: 'Aether Cloud',
-        category: 'Cloud Infra',
-        status: 'Pending',
-        priority: 'Critical',
-        budget: 96000,
-        dueDate: '2027-01-09',
-        notes: 'Migrating 42 microservices across multi-region Kubernetes clusters with mTLS service mesh enforcement.',
-        updatedAt: '1 day ago'
-      },
-      {
-        id: 'PRJ-104',
-        name: 'Global Q1 Brand Campaign',
-        client: 'Lumina Health',
-        category: 'Marketing',
-        status: 'Completed',
-        priority: 'Medium',
-        budget: 48000,
-        dueDate: '2026-11-30',
-        notes: 'Interactive product launch microsite, video motion assets, and attribution analytics dashboard.',
-        updatedAt: '3 days ago'
-      },
-      {
-        id: 'PRJ-105',
-        name: 'Checkout Latency Optimization',
-        client: 'CartSphere Retail',
-        category: 'Engineering',
-        status: 'Active',
-        priority: 'High',
-        budget: 62000,
-        dueDate: '2026-12-22',
-        notes: 'Edge caching strategy and GraphQL persisted queries targeting sub-120ms global checkout responsiveness.',
-        updatedAt: '4 hours ago'
-      },
-      {
-        id: 'PRJ-106',
-        name: 'Executive BI Telemetry Portal',
-        client: 'Stratos Logistics',
-        category: 'AI & Data',
-        status: 'On Hold',
-        priority: 'Low',
-        budget: 39500,
-        dueDate: '2027-02-14',
-        notes: 'Unified warehouse KPI visualization and fleet route efficiency forecasting. Paused pending ERP API v2 release.',
-        updatedAt: '1 week ago'
-      },
-      {
-        id: 'PRJ-107',
-        name: 'Mobile Biometric Auth SDK',
-        client: 'NeoBank Europe',
-        category: 'Engineering',
-        status: 'Pending',
-        priority: 'High',
-        budget: 74000,
-        dueDate: '2027-01-20',
-        notes: 'Passkey & WebAuthn native wrapper for iOS and Android flagship banking applications.',
-        updatedAt: '2 days ago'
-      },
-      {
-        id: 'PRJ-108',
-        name: 'Enterprise Accessibility Audit',
-        client: 'CivicWorks Gov',
-        category: 'Design Systems',
-        status: 'Completed',
-        priority: 'Medium',
-        budget: 31000,
-        dueDate: '2026-12-05',
-        notes: 'Full WCAG 2.2 AA compliance remediation, screen-reader testing, and high-contrast theme tokens.',
-        updatedAt: '5 days ago'
+    async function api(method, path, body) {
+      const options = { method, headers: {} };
+      if (body !== undefined) {
+        options.headers['Content-Type'] = 'application/json';
+        options.body = JSON.stringify(body);
       }
-    ];
+      let res;
+      try {
+        res = await fetch(API_BASE_URL + path, options);
+      } catch (e) {
+        throw new Error('Network error. Please check your connection and try again.');
+      }
+      if (res.status === 204) return null;
+      const text = await res.text();
+      const data = text ? JSON.parse(text) : null;
+      if (!res.ok) throw new Error((data && data.message) || ('Request failed (' + res.status + ')'));
+      return data;
+    }
 
     let records = [];
     let selectedIds = new Set();
     let currentStatusFilter = 'All';
-    let sortConfig = { key: 'id', direction: 'asc' };
+    let sortConfig = { key: 'createdAt', direction: 'desc' };
     let currentPage = 1;
     const rowsPerPage = 6;
     let activityLog = [
@@ -733,19 +653,7 @@
     // -------------------------------------------------------------------------
     // 2. INITIALIZATION & PERSISTENCE
     // -------------------------------------------------------------------------
-    function initApp() {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        try {
-          records = JSON.parse(saved);
-        } catch (e) {
-          records = [...DEFAULT_RECORDS];
-        }
-      } else {
-        records = [...DEFAULT_RECORDS];
-        saveToStorage();
-      }
-
+    async function initApp() {
       // Keyboard shortcut '/' to focus search
       document.addEventListener('keydown', (e) => {
         if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
@@ -768,10 +676,26 @@
       renderActivityFeed();
       renderDashboard();
       lucide.createIcons();
+
+      await loadRecords();
     }
 
-    function saveToStorage() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    async function loadRecords() {
+      setLoading(true);
+      try {
+        records = await api('GET', '/items');
+        selectedIds.clear();
+      } catch (err) {
+        showToast('Could not load records', err.message, 'delete');
+      } finally {
+        setLoading(false);
+        renderDashboard();
+      }
+    }
+
+    function setLoading(isLoading) {
+      document.getElementById('tableBody').classList.toggle('opacity-50', isLoading);
+      document.getElementById('formSubmitBtn').disabled = isLoading;
     }
 
     // -------------------------------------------------------------------------
@@ -859,7 +783,7 @@
                     ${escapeHtml(item.name)}
                   </button>
                   <div class="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
-                    <span class="font-mono text-[11px] text-slate-400">${item.id}</span>
+                    <span class="font-mono text-[11px] text-slate-400" title="${escapeHtml(item.id)}">${escapeHtml(shortId(item.id))}</span>
                     <span>•</span>
                     <span class="truncate">${escapeHtml(item.client)}</span>
                   </div>
@@ -970,7 +894,7 @@
         document.getElementById('fieldDate').value = record.dueDate;
         document.getElementById('fieldNotes').value = record.notes || '';
 
-        document.getElementById('formModalTitle').textContent = `Edit ${record.id}`;
+        document.getElementById('formModalTitle').textContent = `Edit ${shortId(record.id)}`;
         document.getElementById('formModalSubtitle').textContent = 'Modify record attributes and save changes.';
         document.getElementById('formSubmitBtn').textContent = 'Update Record';
       } else {
@@ -996,7 +920,7 @@
       modal.classList.remove('flex');
     }
 
-    function handleFormSubmit(event) {
+    async function handleFormSubmit(event) {
       event.preventDefault();
 
       const existingId = document.getElementById('recordId').value;
@@ -1008,38 +932,38 @@
         priority: document.getElementById('fieldPriority').value,
         budget: Number(document.getElementById('fieldBudget').value),
         dueDate: document.getElementById('fieldDate').value,
-        notes: document.getElementById('fieldNotes').value.trim(),
-        updatedAt: 'Just now'
+        notes: document.getElementById('fieldNotes').value.trim()
       };
 
-      if (existingId) {
-        // UPDATE existing record
-        const index = records.findIndex((r) => r.id === existingId);
-        if (index !== -1) {
-          records[index] = { ...records[index], ...payload };
-          addActivity(`Updated "${payload.name}" (${existingId})`, 'update');
-          showToast('Record Updated', `"${payload.name}" has been updated.`, 'success');
+      const submitBtn = document.getElementById('formSubmitBtn');
+      const originalLabel = submitBtn.textContent;
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Saving...';
+
+      try {
+        if (existingId) {
+          // UPDATE existing record
+          const saved = await api('PUT', `/items/${encodeURIComponent(existingId)}`, payload);
+          const index = records.findIndex((r) => r.id === existingId);
+          if (index !== -1) records[index] = saved;
+          addActivity(`Updated "${saved.name}" (${shortId(saved.id)})`, 'update');
+          showToast('Record Updated', `"${saved.name}" has been updated.`, 'success');
+        } else {
+          // CREATE new record
+          const saved = await api('POST', '/items', payload);
+          records.unshift(saved);
+          currentPage = 1;
+          addActivity(`Created "${saved.name}" (${shortId(saved.id)})`, 'create');
+          showToast('Record Created', `"${saved.name}" added to directory.`, 'success');
         }
-      } else {
-        // CREATE new record
-        const nextNum = records.reduce((max, r) => {
-          const num = parseInt(r.id.replace('PRJ-', ''), 10);
-          return isNaN(num) ? max : Math.max(max, num);
-        }, 100) + 1;
-
-        const newRecord = {
-          id: `PRJ-${nextNum}`,
-          ...payload
-        };
-        records.unshift(newRecord);
-        currentPage = 1;
-        addActivity(`Created "${newRecord.name}" (${newRecord.id})`, 'create');
-        showToast('Record Created', `"${newRecord.name}" added to directory.`, 'success');
+        closeFormModal();
+      } catch (err) {
+        showToast('Save failed', err.message, 'delete');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalLabel;
+        renderDashboard();
       }
-
-      saveToStorage();
-      closeFormModal();
-      renderDashboard();
     }
 
     // READ: Slide-Over Detail Drawer
@@ -1047,13 +971,13 @@
       const record = records.find((r) => r.id === id);
       if (!record) return;
 
-      document.getElementById('drawerIdBadge').textContent = record.id;
+      document.getElementById('drawerIdBadge').textContent = '#' + shortId(record.id);
       document.getElementById('drawerTitle').textContent = record.name;
       document.querySelector('#drawerClient span').textContent = record.client;
       document.getElementById('drawerCategory').textContent = record.category;
       document.getElementById('drawerBudget').textContent = formatCurrency(record.budget);
       document.getElementById('drawerDate').textContent = formatDate(record.dueDate);
-      document.getElementById('drawerUpdated').textContent = record.updatedAt || 'Recently';
+      document.getElementById('drawerUpdated').textContent = timeAgo(record.updatedAt);
       document.getElementById('drawerNotes').textContent = record.notes || 'No scope notes provided for this record.';
 
       document.getElementById('drawerBadges').innerHTML = `
@@ -1084,20 +1008,28 @@
       const record = records.find((r) => r.id === id);
       if (!record) return;
 
-      document.getElementById('confirmTitle').textContent = `Delete ${record.id}?`;
+      document.getElementById('confirmTitle').textContent = `Delete ${shortId(record.id)}?`;
       document.getElementById('confirmMessage').textContent = `You are about to permanently delete "${record.name}" for ${record.client}. This action cannot be undone.`;
 
       const actionBtn = document.getElementById('confirmActionBtn');
       actionBtn.textContent = 'Delete Record';
       actionBtn.className = 'px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-sm transition-all cursor-pointer';
-      actionBtn.onclick = () => {
-        records = records.filter((r) => r.id !== id);
-        selectedIds.delete(id);
-        saveToStorage();
-        closeConfirmModal();
-        renderDashboard();
-        addActivity(`Deleted "${record.name}" (${record.id})`, 'delete');
-        showToast('Record Deleted', `"${record.name}" was permanently removed.`, 'delete');
+      actionBtn.onclick = async () => {
+        actionBtn.disabled = true;
+        try {
+          await api('DELETE', `/items/${encodeURIComponent(id)}`);
+          records = records.filter((r) => r.id !== id);
+          selectedIds.delete(id);
+          closeConfirmModal();
+          addActivity(`Deleted "${record.name}" (${shortId(record.id)})`, 'delete');
+          showToast('Record Deleted', `"${record.name}" was permanently removed.`, 'delete');
+        } catch (err) {
+          closeConfirmModal();
+          showToast('Delete failed', err.message, 'delete');
+        } finally {
+          actionBtn.disabled = false;
+          renderDashboard();
+        }
       };
 
       showConfirmModal();
@@ -1113,14 +1045,22 @@
       const actionBtn = document.getElementById('confirmActionBtn');
       actionBtn.textContent = `Delete ${count} Items`;
       actionBtn.className = 'px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-sm transition-all cursor-pointer';
-      actionBtn.onclick = () => {
-        records = records.filter((r) => !selectedIds.has(r.id));
-        selectedIds.clear();
-        saveToStorage();
-        closeConfirmModal();
-        renderDashboard();
-        addActivity(`Bulk deleted ${count} records`, 'delete');
-        showToast('Bulk Delete Complete', `${count} records removed from directory.`, 'delete');
+      actionBtn.onclick = async () => {
+        actionBtn.disabled = true;
+        try {
+          await api('POST', '/items/bulk-delete', { ids: [...selectedIds] });
+          records = records.filter((r) => !selectedIds.has(r.id));
+          selectedIds.clear();
+          closeConfirmModal();
+          addActivity(`Bulk deleted ${count} records`, 'delete');
+          showToast('Bulk Delete Complete', `${count} records removed from directory.`, 'delete');
+        } catch (err) {
+          closeConfirmModal();
+          showToast('Bulk delete failed', err.message, 'delete');
+        } finally {
+          actionBtn.disabled = false;
+          renderDashboard();
+        }
       };
 
       showConfirmModal();
@@ -1426,6 +1366,25 @@
         day: 'numeric',
         year: 'numeric'
       });
+    }
+
+    function shortId(id) {
+      return id ? String(id).slice(0, 8) : '';
+    }
+
+    function timeAgo(iso) {
+      if (!iso) return 'Recently';
+      const seconds = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+      if (Number.isNaN(seconds)) return 'Recently';
+      if (seconds < 60) return 'Just now';
+      const units = [['day', 86400], ['hour', 3600], ['minute', 60]];
+      for (const [name, size] of units) {
+        if (seconds >= size) {
+          const n = Math.floor(seconds / size);
+          return `${n} ${name}${n > 1 ? 's' : ''} ago`;
+        }
+      }
+      return 'Just now';
     }
 
     function getInitials(name) {

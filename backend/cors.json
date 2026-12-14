@@ -1,0 +1,6 @@
+{
+  "AllowOrigins": ["https://abdulwaquaracc.github.io"],
+  "AllowMethods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+  "AllowHeaders": ["content-type"],
+  "MaxAge": 3600
+}
