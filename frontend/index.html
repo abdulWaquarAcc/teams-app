@@ -1,0 +1,1452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NexusFlow — Enterprise CRUD Dashboard</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Lucide Icons via CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Tailwind Custom Configuration -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              DEFAULT: '#A100FF',
+              hover: '#8A00DB',
+              dark: '#6E00B0',
+              light: '#F7E8FF',
+              subtle: '#FBF4FF',
+              border: '#E9C4FF',
+            },
+          },
+          boxShadow: {
+            'card': '0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.04)',
+            'card-hover': '0 10px 25px -5px rgba(161, 0, 255, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04)',
+            'brand': '0 8px 20px -4px rgba(161, 0, 255, 0.35)',
+          }
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f8fafc;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Custom Checkbox Styling */
+    .custom-checkbox {
+      accent-color: #A100FF;
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+    }
+
+    /* Modal & Drawer Transitions */
+    .modal-backdrop {
+      transition: opacity 0.22s ease;
+    }
+    .modal-panel {
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease;
+    }
+    .drawer-panel {
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Toast Slide Animation */
+    @keyframes slideInRight {
+      from {
+        transform: translateX(100%);
+        opacity: 0;
+      }
+      to {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    }
+    .toast-enter {
+      animation: slideInRight 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased selection:bg-brand-light selection:text-brand overflow-hidden">
+
+  <!-- Main App Wrapper -->
+  <div class="h-screen flex overflow-hidden">
+
+    <!-- Mobile Sidebar Overlay -->
+    <div id="sidebarOverlay" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-30 hidden lg:hidden transition-opacity"></div>
+
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 h-full shrink-0 bg-white border-r border-slate-200/80 flex flex-col justify-between overflow-y-auto transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out">
+      <div>
+        <!-- Brand Logo -->
+        <div class="h-16 px-6 flex items-center justify-between border-b border-slate-100">
+          <a href="#" class="flex items-center gap-3 group">
+            <img src="nav-logo.svg" alt="Logo" class="h-9 w-auto group-hover:scale-105 transition-transform" />
+            <!-- <div class="w-9 h-9 rounded-xl bg-brand flex items-center justify-center text-white shadow-brand group-hover:scale-105 transition-transform">
+              <i data-lucide="layers" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <span class="font-display font-bold text-lg tracking-tight text-slate-900">Nexus<span class="text-brand">Flow</span></span>
+              <span class="block text-[10px] font-semibold uppercase tracking-widest text-slate-400 -mt-1">Workspace</span>
+            </div> -->
+          </a>
+          <button onclick="toggleMobileSidebar()" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav class="px-3 py-5 space-y-1.5" aria-label="Sidebar Navigation">
+          <button onclick="setActiveNav(this, 'All Records')" class="nav-item w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-semibold bg-brand-subtle text-brand border border-brand-border/60 transition-all shadow-2xs cursor-pointer">
+            <span class="flex items-center gap-3">
+              <i data-lucide="layout-dashboard" class="w-4 h-4 text-brand"></i>
+              All Records
+            </span>
+            <span id="sidebarBadgeCount" class="text-xs font-bold px-2 py-0.5 rounded-full bg-brand text-white">0</span>
+          </button>
+
+          <button onclick="handleSidebarAddRecord()" class="w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-medium text-slate-600 hover:bg-brand-subtle/70 hover:text-brand transition-all cursor-pointer group">
+            <span class="flex items-center gap-3">
+              <i data-lucide="plus-circle" class="w-4 h-4 text-slate-400 group-hover:text-brand transition-colors"></i>
+              Add Record
+            </span>
+          </button>
+
+          <button type="button" disabled aria-disabled="true" class="w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-medium text-slate-600 cursor-not-allowed pointer-events-none select-none">
+            <span class="flex items-center gap-3">
+              <i data-lucide="settings" class="w-4 h-4 text-slate-400"></i>
+              Settings
+            </span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Pro Upgrade Card in Sidebar -->
+      <div class="p-4 m-3 rounded-2xl bg-gradient-to-br from-brand-subtle via-white to-brand-light/60 border border-brand-border">
+        <div class="w-8 h-8 rounded-lg bg-brand/10 text-brand flex items-center justify-center mb-2.5">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+        </div>
+        <h4 class="font-display font-bold text-sm text-slate-900">Enterprise Sync</h4>
+        <p class="text-xs text-slate-500 mt-1 leading-relaxed">All changes automatically persist locally in your browser.</p>
+        <div class="mt-3 flex items-center gap-2 text-[11px] font-semibold text-brand">
+          <span class="w-2 h-2 rounded-full bg-brand animate-pulse"></span>
+          LocalStorage Active
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Column -->
+    <div class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+
+      <!-- Top Header -->
+      <header class="shrink-0 z-20 h-16 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-8 flex items-center justify-between gap-4">
+        <!-- Left: Hamburger + Global Quick Search -->
+        <div class="flex items-center gap-3 flex-1 max-w-md">
+          <button onclick="toggleMobileSidebar()" class="lg:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-colors" aria-label="Open menu">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+
+          <div class="relative w-full">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input
+              id="globalSearchInput"
+              type="text"
+              placeholder="Search projects, clients, or tags..."
+              class="w-full pl-10 pr-12 py-2 bg-slate-50 border border-slate-200/90 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-brand focus:ring-4 focus:ring-brand/10 transition-all"
+            />
+            <kbd class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 bg-white border border-slate-200 rounded-md absolute right-2.5 top-1/2 -translate-y-1/2">/</kbd>
+          </div>
+        </div>
+
+        <!-- Right: Notifications + Profile -->
+        <div class="flex items-center gap-2 sm:gap-3">
+          <!-- Quick Add Button (Mobile/Compact) -->
+          <button onclick="openFormModal()" class="sm:hidden p-2 rounded-xl bg-brand text-white shadow-brand hover:bg-brand-hover transition-all" title="New Record">
+            <i data-lucide="plus" class="w-5 h-5"></i>
+          </button>
+
+          <!-- Notification Bell Dropdown -->
+          <div class="relative">
+            <button id="notifBtn" onclick="toggleNotifications()" class="relative p-2.5 rounded-xl text-slate-500 hover:text-brand hover:bg-brand-subtle transition-colors" aria-label="Notifications">
+              <i data-lucide="bell" class="w-5 h-5"></i>
+              <span class="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-brand ring-2 ring-white"></span>
+            </button>
+
+            <!-- Dropdown Panel -->
+            <div id="notifDropdown" class="hidden absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-200/80 py-3 z-50">
+              <div class="px-4 pb-2.5 border-b border-slate-100 flex items-center justify-between">
+                <span class="font-display font-bold text-sm text-slate-900">Activity Feed</span>
+                <span class="text-[11px] font-semibold text-brand bg-brand-subtle px-2 py-0.5 rounded-full">Live</span>
+              </div>
+              <div id="activityFeedList" class="max-h-64 overflow-y-auto divide-y divide-slate-100 px-2">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+          </div>
+
+          <div class="h-6 w-px bg-slate-200 mx-1 hidden sm:block"></div>
+
+          <!-- User Profile -->
+          <div class="flex items-center gap-3 pl-1">
+            <div class="text-right hidden md:block">
+              <p class="text-sm font-semibold text-slate-900 leading-tight">Elena Vance</p>
+              <p class="text-xs text-slate-500">Product Director</p>
+            </div>
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand to-fuchsia-500 text-white font-display font-bold text-sm flex items-center justify-center shadow-sm ring-2 ring-brand-light">
+              EV
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Scrollable Main Workspace Area -->
+      <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+        <main class="px-4 sm:px-8 py-6 sm:py-8 max-w-7xl w-full mx-auto flex flex-col gap-6">
+
+          <!-- Page Title & Primary Actions -->
+          <div class="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2.5">
+                <h1 id="pageHeading" class="font-display font-extrabold text-2xl sm:text-3xl text-slate-900 tracking-tight">All Records</h1>
+                <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-brand-subtle text-brand border border-brand-border">Q4 2026</span>
+              </div>
+              <p class="text-sm text-slate-500 mt-1">Manage active initiatives, track deliverables, budgets, and team priorities in real time.</p>
+            </div>
+
+            <div class="flex items-center gap-2.5 sm:gap-3 shrink-0">
+              <button onclick="openFormModal()" class="px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-hover active:scale-[0.99] text-white text-sm font-semibold shadow-brand transition-all flex items-center gap-2 cursor-pointer">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Create Record</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Data Table & Controls Card -->
+          <section class="relative z-0 bg-white rounded-2xl border border-slate-200/80 shadow-card overflow-hidden">
+          <!-- Filter Bar & Bulk Actions -->
+          <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+
+            <!-- Status Filter Pills -->
+            <div class="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0" id="statusPills">
+              <button data-status="All" onclick="setStatusFilter('All')" class="status-pill px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-brand text-white shadow-xs transition-all whitespace-nowrap cursor-pointer">
+                All Records
+              </button>
+              <button data-status="Active" onclick="setStatusFilter('Active')" class="status-pill px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition-all whitespace-nowrap cursor-pointer">
+                Active
+              </button>
+              <button data-status="Pending" onclick="setStatusFilter('Pending')" class="status-pill px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition-all whitespace-nowrap cursor-pointer">
+                Pending
+              </button>
+              <button data-status="Completed" onclick="setStatusFilter('Completed')" class="status-pill px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition-all whitespace-nowrap cursor-pointer">
+                Completed
+              </button>
+              <button data-status="On Hold" onclick="setStatusFilter('On Hold')" class="status-pill px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition-all whitespace-nowrap cursor-pointer">
+                On Hold
+              </button>
+            </div>
+
+            <!-- Right Controls: Category Select, Sort & Bulk Delete -->
+            <div class="flex flex-wrap items-center gap-2.5">
+              <!-- Bulk Delete Banner Button (Hidden unless items selected) -->
+              <button id="bulkDeleteBtn" onclick="openBulkDeleteModal()" class="hidden px-3.5 py-2 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                <span>Delete Selected (<span id="selectedCount">0</span>)</span>
+              </button>
+
+              <!-- Category Dropdown Filter -->
+              <div class="relative">
+                <select id="categoryFilter" onchange="applyFilters()" class="appearance-none pl-3.5 pr-9 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 cursor-pointer">
+                  <option value="All">All Categories</option>
+                  <option value="Design Systems">Design Systems</option>
+                  <option value="Engineering">Engineering</option>
+                  <option value="AI & Data">AI & Data</option>
+                  <option value="Marketing">Marketing</option>
+                  <option value="Cloud Infra">Cloud Infra</option>
+                </select>
+                <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              </div>
+
+              <!-- Priority Dropdown Filter -->
+              <div class="relative">
+                <select id="priorityFilter" onchange="applyFilters()" class="appearance-none pl-3.5 pr-9 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 cursor-pointer">
+                  <option value="All">All Priorities</option>
+                  <option value="Critical">Critical</option>
+                  <option value="High">High</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Low">Low</option>
+                </select>
+                <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              </div>
+            </div>
+          </div>
+
+          <!-- Responsive Table Wrapper -->
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="py-3.5 pl-5 pr-3 w-10">
+                    <input id="selectAllCheckbox" type="checkbox" onchange="toggleSelectAll(this)" class="custom-checkbox rounded" aria-label="Select all rows" />
+                  </th>
+                  <th onclick="handleSort('name')" class="py-3.5 px-4 cursor-pointer hover:text-brand transition-colors select-none">
+                    <div class="flex items-center gap-1.5">
+                      <span>Project / Client</span>
+                      <i data-lucide="arrow-up-down" class="w-3.5 h-3.5 text-slate-400"></i>
+                    </div>
+                  </th>
+                  <th onclick="handleSort('category')" class="py-3.5 px-4 cursor-pointer hover:text-brand transition-colors select-none">
+                    <div class="flex items-center gap-1.5">
+                      <span>Category</span>
+                      <i data-lucide="arrow-up-down" class="w-3.5 h-3.5 text-slate-400"></i>
+                    </div>
+                  </th>
+                  <th onclick="handleSort('status')" class="py-3.5 px-4 cursor-pointer hover:text-brand transition-colors select-none">
+                    <div class="flex items-center gap-1.5">
+                      <span>Status</span>
+                      <i data-lucide="arrow-up-down" class="w-3.5 h-3.5 text-slate-400"></i>
+                    </div>
+                  </th>
+                  <th onclick="handleSort('priority')" class="py-3.5 px-4 cursor-pointer hover:text-brand transition-colors select-none">
+                    <div class="flex items-center gap-1.5">
+                      <span>Priority</span>
+                      <i data-lucide="arrow-up-down" class="w-3.5 h-3.5 text-slate-400"></i>
+                    </div>
+                  </th>
+                  <th onclick="handleSort('budget')" class="py-3.5 px-4 cursor-pointer hover:text-brand transition-colors select-none">
+                    <div class="flex items-center gap-1.5">
+                      <span>Budget</span>
+                      <i data-lucide="arrow-up-down" class="w-3.5 h-3.5 text-slate-400"></i>
+                    </div>
+                  </th>
+                  <th onclick="handleSort('dueDate')" class="py-3.5 px-4 cursor-pointer hover:text-brand transition-colors select-none">
+                    <div class="flex items-center gap-1.5">
+                      <span>Target Date</span>
+                      <i data-lucide="arrow-up-down" class="w-3.5 h-3.5 text-slate-400"></i>
+                    </div>
+                  </th>
+                  <th class="py-3.5 pl-4 pr-5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="tableBody" class="divide-y divide-slate-100 text-sm">
+                <!-- Rows dynamically rendered by JS -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Empty State (Shown when search/filter yields 0 records) -->
+          <div id="emptyState" class="hidden py-16 px-4 text-center">
+            <div class="w-14 h-14 rounded-2xl bg-brand-subtle text-brand flex items-center justify-center mx-auto mb-4">
+              <i data-lucide="search-x" class="w-7 h-7"></i>
+            </div>
+            <h3 class="font-display font-bold text-lg text-slate-900">No matching records found</h3>
+            <p class="text-sm text-slate-500 max-w-sm mx-auto mt-1">Try adjusting your search query, clearing active filter pills, or creating a brand new project record.</p>
+            <div class="mt-5 flex items-center justify-center gap-3">
+              <button onclick="clearAllFilters()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-all">
+                Clear Filters
+              </button>
+              <button onclick="openFormModal()" class="px-4 py-2 rounded-xl bg-brand text-white text-xs font-semibold hover:bg-brand-hover shadow-brand transition-all">
+                + Add Record
+              </button>
+            </div>
+          </div>
+
+          <!-- Pagination Footer -->
+          <div id="paginationFooter" class="px-5 py-3.5 bg-slate-50/60 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+            <div>
+              Showing <span id="pageStart" class="font-semibold text-slate-900">0</span> to <span id="pageEnd" class="font-semibold text-slate-900">0</span> of <span id="totalFilteredCount" class="font-semibold text-slate-900">0</span> results
+            </div>
+
+            <div class="flex items-center gap-1.5" id="paginationControls">
+              <!-- Page buttons rendered dynamically -->
+            </div>
+          </div>
+          </section>
+
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: CREATE / UPDATE RECORD MODAL                                 -->
+  <!-- ===================================================================== -->
+  <div id="formModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div onclick="closeFormModal()" class="modal-backdrop fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+
+    <div class="modal-panel relative bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200/80 overflow-hidden z-10">
+      <!-- Modal Header -->
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-brand-subtle text-brand flex items-center justify-center">
+            <i id="formModalIcon" data-lucide="folder-plus" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 id="formModalTitle" class="font-display font-bold text-lg text-slate-900">Create New Record</h3>
+            <p id="formModalSubtitle" class="text-xs text-slate-500">Fill in the project parameters below.</p>
+          </div>
+        </div>
+        <button onclick="closeFormModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Form Body -->
+      <form id="recordForm" onsubmit="handleFormSubmit(event)" class="p-6 space-y-4">
+        <input type="hidden" id="recordId" />
+
+        <!-- Project Name & Client -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="fieldName" class="block text-xs font-semibold text-slate-700 mb-1.5">Project Name <span class="text-brand">*</span></label>
+            <input id="fieldName" type="text" required placeholder="e.g. Quantum UI Revamp" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-brand focus:ring-4 focus:ring-brand/10 transition-all" />
+          </div>
+          <div>
+            <label for="fieldClient" class="block text-xs font-semibold text-slate-700 mb-1.5">Client / Owner <span class="text-brand">*</span></label>
+            <input id="fieldClient" type="text" required placeholder="e.g. Acme Global" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-brand focus:ring-4 focus:ring-brand/10 transition-all" />
+          </div>
+        </div>
+
+        <!-- Category & Status -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="fieldCategory" class="block text-xs font-semibold text-slate-700 mb-1.5">Category</label>
+            <select id="fieldCategory" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-brand focus:ring-4 focus:ring-brand/10 transition-all">
+              <option value="Design Systems">Design Systems</option>
+              <option value="Engineering">Engineering</option>
+              <option value="AI & Data">AI & Data</option>
+              <option value="Marketing">Marketing</option>
+              <option value="Cloud Infra">Cloud Infra</option>
+            </select>
+          </div>
+          <div>
+            <label for="fieldStatus" class="block text-xs font-semibold text-slate-700 mb-1.5">Status</label>
+            <select id="fieldStatus" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-brand focus:ring-4 focus:ring-brand/10 transition-all">
+              <option value="Active">Active</option>
+              <option value="Pending">Pending</option>
+              <option value="Completed">Completed</option>
+              <option value="On Hold">On Hold</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Priority, Budget & Target Date -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label for="fieldPriority" class="block text-xs font-semibold text-slate-700 mb-1.5">Priority</label>
+            <select id="fieldPriority" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-brand focus:ring-4 focus:ring-brand/10 transition-all">
+              <option value="Critical">Critical</option>
+              <option value="High">High</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+          <div>
+            <label for="fieldBudget" class="block text-xs font-semibold text-slate-700 mb-1.5">Budget ($ USD) <span class="text-brand">*</span></label>
+            <input id="fieldBudget" type="number" min="0" step="100" required placeholder="25000" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-brand focus:ring-4 focus:ring-brand/10 transition-all" />
+          </div>
+          <div>
+            <label for="fieldDate" class="block text-xs font-semibold text-slate-700 mb-1.5">Target Date <span class="text-brand">*</span></label>
+            <input id="fieldDate" type="date" required class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-brand focus:ring-4 focus:ring-brand/10 transition-all" />
+          </div>
+        </div>
+
+        <!-- Notes / Description -->
+        <div>
+          <label for="fieldNotes" class="block text-xs font-semibold text-slate-700 mb-1.5">Scope & Deliverables</label>
+          <textarea id="fieldNotes" rows="3" placeholder="Brief summary of milestones, stakeholders, or technical notes..." class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-brand focus:ring-4 focus:ring-brand/10 transition-all resize-none"></textarea>
+        </div>
+
+        <!-- Form Actions -->
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">
+          <button type="button" onclick="closeFormModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition-all">
+            Cancel
+          </button>
+          <button type="submit" id="formSubmitBtn" class="px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-sm font-semibold shadow-brand transition-all cursor-pointer">
+            Save Record
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: DELETE / RESET CONFIRMATION MODAL                            -->
+  <!-- ===================================================================== -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div onclick="closeConfirmModal()" class="modal-backdrop fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+
+    <div class="modal-panel relative bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200/80 p-6 z-10">
+      <div class="flex items-start gap-4">
+        <div id="confirmIconBox" class="w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h3 id="confirmTitle" class="font-display font-bold text-lg text-slate-900">Delete Record?</h3>
+          <p id="confirmMessage" class="text-sm text-slate-500 mt-1 leading-relaxed">Are you sure you want to permanently remove this record? This action cannot be undone.</p>
+        </div>
+      </div>
+
+      <div class="mt-6 flex items-center justify-end gap-3">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition-all">
+          Cancel
+        </button>
+        <button id="confirmActionBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-sm transition-all cursor-pointer">
+          Confirm Delete
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SLIDE-OVER DRAWER: RECORD DETAIL VIEW (READ)                          -->
+  <!-- ===================================================================== -->
+  <div id="detailDrawer" class="fixed inset-0 z-50 hidden">
+    <div onclick="closeDetailDrawer()" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"></div>
+
+    <div class="drawer-panel fixed inset-y-0 right-0 w-full max-w-md bg-white shadow-2xl border-l border-slate-200 flex flex-col justify-between z-10">
+      <!-- Drawer Header -->
+      <div>
+        <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <span class="px-2.5 py-1 rounded-lg bg-brand-subtle text-brand font-mono text-xs font-bold" id="drawerIdBadge">#PRJ-101</span>
+            <span class="text-xs text-slate-400">Record Details</span>
+          </div>
+          <button onclick="closeDetailDrawer()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- Drawer Content -->
+        <div class="p-6 space-y-6 overflow-y-auto max-h-[calc(100vh-145px)]">
+          <div>
+            <h2 id="drawerTitle" class="font-display font-bold text-2xl text-slate-900">Project Title</h2>
+            <p id="drawerClient" class="text-sm font-medium text-brand mt-1 flex items-center gap-1.5">
+              <i data-lucide="building-2" class="w-4 h-4"></i>
+              <span>Client Name</span>
+            </p>
+          </div>
+
+          <!-- Status & Priority Badges -->
+          <div class="flex flex-wrap items-center gap-2.5" id="drawerBadges">
+            <!-- Populated dynamically -->
+          </div>
+
+          <!-- Metadata Grid -->
+          <div class="grid grid-cols-2 gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/70">
+            <div>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Category</span>
+              <p id="drawerCategory" class="text-sm font-semibold text-slate-900 mt-0.5">—</p>
+            </div>
+            <div>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Allocated Budget</span>
+              <p id="drawerBudget" class="text-sm font-bold text-slate-900 mt-0.5">—</p>
+            </div>
+            <div>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Target Delivery</span>
+              <p id="drawerDate" class="text-sm font-semibold text-slate-900 mt-0.5">—</p>
+            </div>
+            <div>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Last Updated</span>
+              <p id="drawerUpdated" class="text-sm font-medium text-slate-600 mt-0.5">Just now</p>
+            </div>
+          </div>
+
+          <!-- Scope Notes -->
+          <div>
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Scope & Deliverables</h4>
+            <div class="p-4 rounded-2xl bg-white border border-slate-200 text-sm text-slate-600 leading-relaxed" id="drawerNotes">
+              No additional notes provided.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Drawer Footer Actions -->
+      <div class="p-5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between gap-3">
+        <button id="drawerDeleteBtn" class="px-4 py-2.5 rounded-xl bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-sm font-semibold transition-all flex items-center gap-2">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+          <span>Delete</span>
+        </button>
+        <button id="drawerEditBtn" class="flex-1 px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-sm font-semibold shadow-brand transition-all flex items-center justify-center gap-2">
+          <i data-lucide="pencil" class="w-4 h-4"></i>
+          <span>Edit Record</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TOAST NOTIFICATION CONTAINER                                          -->
+  <!-- ===================================================================== -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION JAVASCRIPT                                                -->
+  <!-- ===================================================================== -->
+  <script>
+    // -------------------------------------------------------------------------
+    // 1. INITIAL DEMO DATASET & STATE MANAGEMENT
+    // -------------------------------------------------------------------------
+    const STORAGE_KEY = 'nexusflow_crud_records_v1';
+
+    const DEFAULT_RECORDS = [
+      {
+        id: 'PRJ-101',
+        name: 'Nova Design System 3.0',
+        client: 'Vanguard Digital',
+        category: 'Design Systems',
+        status: 'Active',
+        priority: 'Critical',
+        budget: 84500,
+        dueDate: '2026-12-28',
+        notes: 'Multi-brand Figma token architecture, accessible React component primitives, and automated Storybook documentation.',
+        updatedAt: '2 hours ago'
+      },
+      {
+        id: 'PRJ-102',
+        name: 'Predictive Churn Engine',
+        client: 'FinPulse Corp',
+        category: 'AI & Data',
+        status: 'Active',
+        priority: 'High',
+        budget: 125000,
+        dueDate: '2027-01-15',
+        notes: 'Real-time customer telemetry pipeline with gradient-boosted retention scoring and automated CRM webhook triggers.',
+        updatedAt: '5 hours ago'
+      },
+      {
+        id: 'PRJ-103',
+        name: 'Zero-Trust Mesh Migration',
+        client: 'Aether Cloud',
+        category: 'Cloud Infra',
+        status: 'Pending',
+        priority: 'Critical',
+        budget: 96000,
+        dueDate: '2027-01-09',
+        notes: 'Migrating 42 microservices across multi-region Kubernetes clusters with mTLS service mesh enforcement.',
+        updatedAt: '1 day ago'
+      },
+      {
+        id: 'PRJ-104',
+        name: 'Global Q1 Brand Campaign',
+        client: 'Lumina Health',
+        category: 'Marketing',
+        status: 'Completed',
+        priority: 'Medium',
+        budget: 48000,
+        dueDate: '2026-11-30',
+        notes: 'Interactive product launch microsite, video motion assets, and attribution analytics dashboard.',
+        updatedAt: '3 days ago'
+      },
+      {
+        id: 'PRJ-105',
+        name: 'Checkout Latency Optimization',
+        client: 'CartSphere Retail',
+        category: 'Engineering',
+        status: 'Active',
+        priority: 'High',
+        budget: 62000,
+        dueDate: '2026-12-22',
+        notes: 'Edge caching strategy and GraphQL persisted queries targeting sub-120ms global checkout responsiveness.',
+        updatedAt: '4 hours ago'
+      },
+      {
+        id: 'PRJ-106',
+        name: 'Executive BI Telemetry Portal',
+        client: 'Stratos Logistics',
+        category: 'AI & Data',
+        status: 'On Hold',
+        priority: 'Low',
+        budget: 39500,
+        dueDate: '2027-02-14',
+        notes: 'Unified warehouse KPI visualization and fleet route efficiency forecasting. Paused pending ERP API v2 release.',
+        updatedAt: '1 week ago'
+      },
+      {
+        id: 'PRJ-107',
+        name: 'Mobile Biometric Auth SDK',
+        client: 'NeoBank Europe',
+        category: 'Engineering',
+        status: 'Pending',
+        priority: 'High',
+        budget: 74000,
+        dueDate: '2027-01-20',
+        notes: 'Passkey & WebAuthn native wrapper for iOS and Android flagship banking applications.',
+        updatedAt: '2 days ago'
+      },
+      {
+        id: 'PRJ-108',
+        name: 'Enterprise Accessibility Audit',
+        client: 'CivicWorks Gov',
+        category: 'Design Systems',
+        status: 'Completed',
+        priority: 'Medium',
+        budget: 31000,
+        dueDate: '2026-12-05',
+        notes: 'Full WCAG 2.2 AA compliance remediation, screen-reader testing, and high-contrast theme tokens.',
+        updatedAt: '5 days ago'
+      }
+    ];
+
+    let records = [];
+    let selectedIds = new Set();
+    let currentStatusFilter = 'All';
+    let sortConfig = { key: 'id', direction: 'asc' };
+    let currentPage = 1;
+    const rowsPerPage = 6;
+    let activityLog = [
+      { text: 'Nova Design System 3.0 moved to Active', time: '2h ago', type: 'update' },
+      { text: 'Predictive Churn Engine budget approved', time: '5h ago', type: 'create' },
+      { text: 'Executive BI Portal placed On Hold', time: '1d ago', type: 'status' }
+    ];
+
+    // -------------------------------------------------------------------------
+    // 2. INITIALIZATION & PERSISTENCE
+    // -------------------------------------------------------------------------
+    function initApp() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try {
+          records = JSON.parse(saved);
+        } catch (e) {
+          records = [...DEFAULT_RECORDS];
+        }
+      } else {
+        records = [...DEFAULT_RECORDS];
+        saveToStorage();
+      }
+
+      // Keyboard shortcut '/' to focus search
+      document.addEventListener('keydown', (e) => {
+        if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+          e.preventDefault();
+          document.getElementById('globalSearchInput').focus();
+        }
+        if (e.key === 'Escape') {
+          closeFormModal();
+          closeConfirmModal();
+          closeDetailDrawer();
+        }
+      });
+
+      // Live search listener
+      document.getElementById('globalSearchInput').addEventListener('input', () => {
+        currentPage = 1;
+        renderDashboard();
+      });
+
+      renderActivityFeed();
+      renderDashboard();
+      lucide.createIcons();
+    }
+
+    function saveToStorage() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. FILTERING, SORTING & RENDERING PIPELINE
+    // -------------------------------------------------------------------------
+    function getFilteredRecords() {
+      const query = document.getElementById('globalSearchInput').value.trim().toLowerCase();
+      const categoryVal = document.getElementById('categoryFilter').value;
+      const priorityVal = document.getElementById('priorityFilter').value;
+
+      return records
+        .filter((item) => {
+          const matchesStatus = currentStatusFilter === 'All' || item.status === currentStatusFilter;
+          const matchesCategory = categoryVal === 'All' || item.category === categoryVal;
+          const matchesPriority = priorityVal === 'All' || item.priority === priorityVal;
+          const matchesQuery =
+            !query ||
+            item.name.toLowerCase().includes(query) ||
+            item.client.toLowerCase().includes(query) ||
+            item.id.toLowerCase().includes(query) ||
+            item.category.toLowerCase().includes(query);
+
+          return matchesStatus && matchesCategory && matchesPriority && matchesQuery;
+        })
+        .sort((a, b) => {
+          let valA = a[sortConfig.key];
+          let valB = b[sortConfig.key];
+
+          if (typeof valA === 'string') valA = valA.toLowerCase();
+          if (typeof valB === 'string') valB = valB.toLowerCase();
+
+          if (valA < valB) return sortConfig.direction === 'asc' ? -1 : 1;
+          if (valA > valB) return sortConfig.direction === 'asc' ? 1 : -1;
+          return 0;
+        });
+    }
+
+    function renderDashboard() {
+      updateKPIs();
+
+      const filtered = getFilteredRecords();
+      const totalItems = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(totalItems / rowsPerPage));
+      if (currentPage > totalPages) currentPage = totalPages;
+
+      const startIdx = (currentPage - 1) * rowsPerPage;
+      const endIdx = Math.min(startIdx + rowsPerPage, totalItems);
+      const pageItems = filtered.slice(startIdx, endIdx);
+
+      const tbody = document.getElementById('tableBody');
+      const emptyState = document.getElementById('emptyState');
+      const paginationFooter = document.getElementById('paginationFooter');
+
+      tbody.innerHTML = '';
+
+      if (totalItems === 0) {
+        emptyState.classList.remove('hidden');
+        paginationFooter.classList.add('hidden');
+      } else {
+        emptyState.classList.add('hidden');
+        paginationFooter.classList.remove('hidden');
+
+        pageItems.forEach((item) => {
+          const isSelected = selectedIds.has(item.id);
+          const tr = document.createElement('tr');
+          tr.className = `group transition-colors ${isSelected ? 'bg-brand-subtle/60' : 'hover:bg-slate-50/90'}`;
+
+          tr.innerHTML = `
+            <td class="py-3.5 pl-5 pr-3">
+              <input
+                type="checkbox"
+                ${isSelected ? 'checked' : ''}
+                onchange="toggleRowSelect('${item.id}')"
+                class="custom-checkbox rounded"
+                aria-label="Select ${escapeHtml(item.name)}"
+              />
+            </td>
+            <td class="py-3.5 px-4">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-brand-subtle text-brand font-display font-bold text-xs flex items-center justify-center shrink-0 border border-brand-border/50">
+                  ${getInitials(item.name)}
+                </div>
+                <div class="min-w-0">
+                  <button onclick="openDetailDrawer('${item.id}')" class="font-semibold text-slate-900 hover:text-brand transition-colors text-left truncate block max-w-[200px] sm:max-w-[240px] cursor-pointer">
+                    ${escapeHtml(item.name)}
+                  </button>
+                  <div class="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
+                    <span class="font-mono text-[11px] text-slate-400">${item.id}</span>
+                    <span>•</span>
+                    <span class="truncate">${escapeHtml(item.client)}</span>
+                  </div>
+                </div>
+              </div>
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-700">
+                ${escapeHtml(item.category)}
+              </span>
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              ${renderStatusBadge(item.status)}
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              ${renderPriorityBadge(item.priority)}
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap font-semibold text-slate-900">
+              ${formatCurrency(item.budget)}
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-500 font-medium">
+              ${formatDate(item.dueDate)}
+            </td>
+            <td class="py-3.5 pl-4 pr-5 whitespace-nowrap text-right">
+              <div class="inline-flex items-center justify-end gap-1">
+                <button onclick="openDetailDrawer('${item.id}')" title="View Details" class="p-2 rounded-lg text-slate-400 hover:text-brand hover:bg-brand-subtle transition-colors cursor-pointer">
+                  <i data-lucide="eye" class="w-4 h-4"></i>
+                </button>
+                <button onclick="openFormModal('${item.id}')" title="Edit Record" class="p-2 rounded-lg text-slate-400 hover:text-brand hover:bg-brand-subtle transition-colors cursor-pointer">
+                  <i data-lucide="pencil" class="w-4 h-4"></i>
+                </button>
+                <button onclick="openDeleteModal('${item.id}')" title="Delete Record" class="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+
+      // Update pagination info & buttons
+      document.getElementById('pageStart').textContent = totalItems === 0 ? 0 : startIdx + 1;
+      document.getElementById('pageEnd').textContent = endIdx;
+      document.getElementById('totalFilteredCount').textContent = totalItems;
+      renderPaginationControls(totalPages);
+
+      // Sync select-all checkbox & bulk delete button
+      updateBulkUI(pageItems);
+
+      // Re-initialize Lucide icons for newly injected DOM nodes
+      lucide.createIcons();
+    }
+
+    function updateKPIs() {
+      const total = records.length;
+      document.getElementById('sidebarBadgeCount').textContent = total;
+    }
+
+    function renderPaginationControls(totalPages) {
+      const container = document.getElementById('paginationControls');
+      container.innerHTML = '';
+
+      const prevBtn = document.createElement('button');
+      prevBtn.disabled = currentPage === 1;
+      prevBtn.onclick = () => { currentPage--; renderDashboard(); };
+      prevBtn.className = 'px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition-all cursor-pointer';
+      prevBtn.innerHTML = '<i data-lucide="chevron-left" class="w-4 h-4"></i>';
+      container.appendChild(prevBtn);
+
+      for (let i = 1; i <= totalPages; i++) {
+        const pageBtn = document.createElement('button');
+        pageBtn.textContent = i;
+        pageBtn.onclick = () => { currentPage = i; renderDashboard(); };
+        pageBtn.className = i === currentPage
+          ? 'w-8 h-8 rounded-lg bg-brand text-white font-semibold shadow-xs transition-all cursor-pointer'
+          : 'w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-600 hover:border-brand hover:text-brand font-medium transition-all cursor-pointer';
+        container.appendChild(pageBtn);
+      }
+
+      const nextBtn = document.createElement('button');
+      nextBtn.disabled = currentPage === totalPages;
+      nextBtn.onclick = () => { currentPage++; renderDashboard(); };
+      nextBtn.className = 'px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition-all cursor-pointer';
+      nextBtn.innerHTML = '<i data-lucide="chevron-right" class="w-4 h-4"></i>';
+      container.appendChild(nextBtn);
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. CRUD OPERATIONS (CREATE, READ, UPDATE, DELETE)
+    // -------------------------------------------------------------------------
+    function openFormModal(editId = null) {
+      const modal = document.getElementById('formModal');
+      const form = document.getElementById('recordForm');
+      form.reset();
+
+      if (editId) {
+        const record = records.find((r) => r.id === editId);
+        if (!record) return;
+
+        document.getElementById('recordId').value = record.id;
+        document.getElementById('fieldName').value = record.name;
+        document.getElementById('fieldClient').value = record.client;
+        document.getElementById('fieldCategory').value = record.category;
+        document.getElementById('fieldStatus').value = record.status;
+        document.getElementById('fieldPriority').value = record.priority;
+        document.getElementById('fieldBudget').value = record.budget;
+        document.getElementById('fieldDate').value = record.dueDate;
+        document.getElementById('fieldNotes').value = record.notes || '';
+
+        document.getElementById('formModalTitle').textContent = `Edit ${record.id}`;
+        document.getElementById('formModalSubtitle').textContent = 'Modify record attributes and save changes.';
+        document.getElementById('formSubmitBtn').textContent = 'Update Record';
+      } else {
+        document.getElementById('recordId').value = '';
+        // Default target date 14 days from today
+        const futureDate = new Date();
+        futureDate.setDate(futureDate.getDate() + 14);
+        document.getElementById('fieldDate').value = futureDate.toISOString().split('T')[0];
+
+        document.getElementById('formModalTitle').textContent = 'Create New Record';
+        document.getElementById('formModalSubtitle').textContent = 'Add a new project initiative to your workspace.';
+        document.getElementById('formSubmitBtn').textContent = 'Create Record';
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeFormModal() {
+      const modal = document.getElementById('formModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleFormSubmit(event) {
+      event.preventDefault();
+
+      const existingId = document.getElementById('recordId').value;
+      const payload = {
+        name: document.getElementById('fieldName').value.trim(),
+        client: document.getElementById('fieldClient').value.trim(),
+        category: document.getElementById('fieldCategory').value,
+        status: document.getElementById('fieldStatus').value,
+        priority: document.getElementById('fieldPriority').value,
+        budget: Number(document.getElementById('fieldBudget').value),
+        dueDate: document.getElementById('fieldDate').value,
+        notes: document.getElementById('fieldNotes').value.trim(),
+        updatedAt: 'Just now'
+      };
+
+      if (existingId) {
+        // UPDATE existing record
+        const index = records.findIndex((r) => r.id === existingId);
+        if (index !== -1) {
+          records[index] = { ...records[index], ...payload };
+          addActivity(`Updated "${payload.name}" (${existingId})`, 'update');
+          showToast('Record Updated', `"${payload.name}" has been updated.`, 'success');
+        }
+      } else {
+        // CREATE new record
+        const nextNum = records.reduce((max, r) => {
+          const num = parseInt(r.id.replace('PRJ-', ''), 10);
+          return isNaN(num) ? max : Math.max(max, num);
+        }, 100) + 1;
+
+        const newRecord = {
+          id: `PRJ-${nextNum}`,
+          ...payload
+        };
+        records.unshift(newRecord);
+        currentPage = 1;
+        addActivity(`Created "${newRecord.name}" (${newRecord.id})`, 'create');
+        showToast('Record Created', `"${newRecord.name}" added to directory.`, 'success');
+      }
+
+      saveToStorage();
+      closeFormModal();
+      renderDashboard();
+    }
+
+    // READ: Slide-Over Detail Drawer
+    function openDetailDrawer(id) {
+      const record = records.find((r) => r.id === id);
+      if (!record) return;
+
+      document.getElementById('drawerIdBadge').textContent = record.id;
+      document.getElementById('drawerTitle').textContent = record.name;
+      document.querySelector('#drawerClient span').textContent = record.client;
+      document.getElementById('drawerCategory').textContent = record.category;
+      document.getElementById('drawerBudget').textContent = formatCurrency(record.budget);
+      document.getElementById('drawerDate').textContent = formatDate(record.dueDate);
+      document.getElementById('drawerUpdated').textContent = record.updatedAt || 'Recently';
+      document.getElementById('drawerNotes').textContent = record.notes || 'No scope notes provided for this record.';
+
+      document.getElementById('drawerBadges').innerHTML = `
+        ${renderStatusBadge(record.status)}
+        ${renderPriorityBadge(record.priority)}
+      `;
+
+      document.getElementById('drawerEditBtn').onclick = () => {
+        closeDetailDrawer();
+        openFormModal(record.id);
+      };
+
+      document.getElementById('drawerDeleteBtn').onclick = () => {
+        closeDetailDrawer();
+        openDeleteModal(record.id);
+      };
+
+      document.getElementById('detailDrawer').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeDetailDrawer() {
+      document.getElementById('detailDrawer').classList.add('hidden');
+    }
+
+    // DELETE: Single, Bulk, and Demo Reset Confirmations
+    function openDeleteModal(id) {
+      const record = records.find((r) => r.id === id);
+      if (!record) return;
+
+      document.getElementById('confirmTitle').textContent = `Delete ${record.id}?`;
+      document.getElementById('confirmMessage').textContent = `You are about to permanently delete "${record.name}" for ${record.client}. This action cannot be undone.`;
+
+      const actionBtn = document.getElementById('confirmActionBtn');
+      actionBtn.textContent = 'Delete Record';
+      actionBtn.className = 'px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-sm transition-all cursor-pointer';
+      actionBtn.onclick = () => {
+        records = records.filter((r) => r.id !== id);
+        selectedIds.delete(id);
+        saveToStorage();
+        closeConfirmModal();
+        renderDashboard();
+        addActivity(`Deleted "${record.name}" (${record.id})`, 'delete');
+        showToast('Record Deleted', `"${record.name}" was permanently removed.`, 'delete');
+      };
+
+      showConfirmModal();
+    }
+
+    function openBulkDeleteModal() {
+      const count = selectedIds.size;
+      if (count === 0) return;
+
+      document.getElementById('confirmTitle').textContent = `Delete ${count} Selected Records?`;
+      document.getElementById('confirmMessage').textContent = `Are you sure you want to remove all ${count} selected items from your workspace?`;
+
+      const actionBtn = document.getElementById('confirmActionBtn');
+      actionBtn.textContent = `Delete ${count} Items`;
+      actionBtn.className = 'px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-sm transition-all cursor-pointer';
+      actionBtn.onclick = () => {
+        records = records.filter((r) => !selectedIds.has(r.id));
+        selectedIds.clear();
+        saveToStorage();
+        closeConfirmModal();
+        renderDashboard();
+        addActivity(`Bulk deleted ${count} records`, 'delete');
+        showToast('Bulk Delete Complete', `${count} records removed from directory.`, 'delete');
+      };
+
+      showConfirmModal();
+    }
+
+    function openResetModal() {
+      // Demo reset button removed from UI
+    }
+
+    function showConfirmModal() {
+      const modal = document.getElementById('confirmModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirmModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. SELECTION, FILTERING & SORTING HELPERS
+    // -------------------------------------------------------------------------
+    function toggleRowSelect(id) {
+      if (selectedIds.has(id)) {
+        selectedIds.delete(id);
+      } else {
+        selectedIds.add(id);
+      }
+      renderDashboard();
+    }
+
+    function toggleSelectAll(checkbox) {
+      const filtered = getFilteredRecords();
+      const startIdx = (currentPage - 1) * rowsPerPage;
+      const pageItems = filtered.slice(startIdx, startIdx + rowsPerPage);
+
+      if (checkbox.checked) {
+        pageItems.forEach((item) => selectedIds.add(item.id));
+      } else {
+        pageItems.forEach((item) => selectedIds.delete(item.id));
+      }
+      renderDashboard();
+    }
+
+    function updateBulkUI(pageItems) {
+      const bulkBtn = document.getElementById('bulkDeleteBtn');
+      const selectAllCheckbox = document.getElementById('selectAllCheckbox');
+
+      if (selectedIds.size > 0) {
+        bulkBtn.classList.remove('hidden');
+        document.getElementById('selectedCount').textContent = selectedIds.size;
+      } else {
+        bulkBtn.classList.add('hidden');
+      }
+
+      if (pageItems.length > 0 && pageItems.every((item) => selectedIds.has(item.id))) {
+        selectAllCheckbox.checked = true;
+        selectAllCheckbox.indeterminate = false;
+      } else if (pageItems.some((item) => selectedIds.has(item.id))) {
+        selectAllCheckbox.checked = false;
+        selectAllCheckbox.indeterminate = true;
+      } else {
+        selectAllCheckbox.checked = false;
+        selectAllCheckbox.indeterminate = false;
+      }
+    }
+
+    function setStatusFilter(status) {
+      currentStatusFilter = status;
+      currentPage = 1;
+      updateStatusPillsUI();
+      renderDashboard();
+    }
+
+    function updateStatusPillsUI() {
+      document.querySelectorAll('.status-pill').forEach((btn) => {
+        if (btn.dataset.status === currentStatusFilter) {
+          btn.className = 'status-pill px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-brand text-white shadow-xs transition-all whitespace-nowrap cursor-pointer';
+        } else {
+          btn.className = 'status-pill px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition-all whitespace-nowrap cursor-pointer';
+        }
+      });
+    }
+
+    function applyFilters() {
+      currentPage = 1;
+      renderDashboard();
+    }
+
+    function clearAllFilters() {
+      currentStatusFilter = 'All';
+      document.getElementById('categoryFilter').value = 'All';
+      document.getElementById('priorityFilter').value = 'All';
+      document.getElementById('globalSearchInput').value = '';
+      updateStatusPillsUI();
+      currentPage = 1;
+      renderDashboard();
+    }
+
+    function handleSort(key) {
+      if (sortConfig.key === key) {
+        sortConfig.direction = sortConfig.direction === 'asc' ? 'desc' : 'asc';
+      } else {
+        sortConfig.key = key;
+        sortConfig.direction = 'asc';
+      }
+      renderDashboard();
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. UI BADGES, TOASTS, CSV EXPORT & NAVIGATION
+    // -------------------------------------------------------------------------
+    function renderStatusBadge(status) {
+      const styles = {
+        'Active': 'bg-emerald-50 text-emerald-700 border-emerald-200/80 dot-emerald-500',
+        'Pending': 'bg-amber-50 text-amber-700 border-amber-200/80 dot-amber-500',
+        'Completed': 'bg-brand-subtle text-brand border-brand-border dot-brand',
+        'On Hold': 'bg-slate-100 text-slate-600 border-slate-200 dot-slate-400'
+      };
+      const dotColors = {
+        'Active': 'bg-emerald-500',
+        'Pending': 'bg-amber-500',
+        'Completed': 'bg-brand',
+        'On Hold': 'bg-slate-400'
+      };
+      const cls = styles[status] || styles['On Hold'];
+      const dot = dotColors[status] || 'bg-slate-400';
+
+      return `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${cls}">
+          <span class="w-1.5 h-1.5 rounded-full ${dot}"></span>
+          ${escapeHtml(status)}
+        </span>
+      `;
+    }
+
+    function renderPriorityBadge(priority) {
+      const styles = {
+        'Critical': 'text-rose-600 bg-rose-50',
+        'High': 'text-brand bg-brand-subtle',
+        'Medium': 'text-sky-600 bg-sky-50',
+        'Low': 'text-slate-500 bg-slate-100'
+      };
+      const icons = {
+        'Critical': 'flame',
+        'High': 'arrow-up',
+        'Medium': 'minus',
+        'Low': 'arrow-down'
+      };
+      return `
+        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold ${styles[priority] || styles['Medium']}">
+          <i data-lucide="${icons[priority] || 'minus'}" class="w-3 h-3"></i>
+          ${escapeHtml(priority)}
+        </span>
+      `;
+    }
+
+    function showToast(title, message, variant = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+
+      const iconMap = {
+        success: { icon: 'check-circle-2', bg: 'bg-brand-subtle text-brand border-brand-border' },
+        delete: { icon: 'trash-2', bg: 'bg-rose-50 text-rose-600 border-rose-200' }
+      };
+      const cfg = iconMap[variant] || iconMap.success;
+
+      toast.className = 'toast-enter pointer-events-auto bg-white rounded-2xl p-4 shadow-xl border border-slate-200/90 flex items-start gap-3';
+      toast.innerHTML = `
+        <div class="w-8 h-8 rounded-xl ${cfg.bg} border flex items-center justify-center shrink-0 mt-0.5">
+          <i data-lucide="${cfg.icon}" class="w-4 h-4"></i>
+        </div>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-bold text-slate-900">${escapeHtml(title)}</p>
+          <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(message)}</p>
+        </div>
+        <button onclick="this.parentElement.remove()" class="text-slate-400 hover:text-slate-600 p-1">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      `;
+
+      container.appendChild(toast);
+      lucide.createIcons();
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(100%)';
+        toast.style.transition = 'all 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 3600);
+    }
+
+    function addActivity(text, type) {
+      activityLog.unshift({ text, time: 'Just now', type });
+      if (activityLog.length > 8) activityLog.pop();
+      renderActivityFeed();
+    }
+
+    function renderActivityFeed() {
+      const list = document.getElementById('activityFeedList');
+      list.innerHTML = activityLog.map((item) => `
+        <div class="py-2.5 px-2 flex items-start gap-2.5">
+          <span class="w-2 h-2 rounded-full bg-brand mt-1.5 shrink-0"></span>
+          <div class="flex-1 min-w-0">
+            <p class="text-xs font-medium text-slate-700 leading-snug">${escapeHtml(item.text)}</p>
+            <span class="text-[10px] text-slate-400">${item.time}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function toggleNotifications() {
+      const dropdown = document.getElementById('notifDropdown');
+      dropdown.classList.toggle('hidden');
+    }
+
+    // Close notification dropdown when clicking outside
+    document.addEventListener('click', (e) => {
+      const btn = document.getElementById('notifBtn');
+      const dropdown = document.getElementById('notifDropdown');
+      if (btn && dropdown && !btn.contains(e.target) && !dropdown.contains(e.target)) {
+        dropdown.classList.add('hidden');
+      }
+    });
+
+    function toggleMobileSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const overlay = document.getElementById('sidebarOverlay');
+      sidebar.classList.toggle('-translate-x-full');
+      overlay.classList.toggle('hidden');
+    }
+
+    function setActiveNav(el, headingText) {
+      document.querySelectorAll('.nav-item').forEach((item) => {
+        item.className = 'nav-item w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-all cursor-pointer';
+        const icon = item.querySelector('svg');
+        if (icon) icon.classList.remove('text-brand');
+      });
+
+      el.className = 'nav-item w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-semibold bg-brand-subtle text-brand border border-brand-border/60 transition-all shadow-2xs cursor-pointer';
+      document.getElementById('pageHeading').textContent = headingText;
+
+      if (window.innerWidth < 1024) {
+        toggleMobileSidebar();
+      }
+    }
+
+    function handleSidebarAddRecord() {
+      if (window.innerWidth < 1024) {
+        toggleMobileSidebar();
+      }
+      openFormModal();
+    }
+
+    function exportToCSV() {
+      if (records.length === 0) {
+        showToast('Nothing to Export', 'There are no records available to export.', 'delete');
+        return;
+      }
+      const headers = ['ID', 'Project Name', 'Client', 'Category', 'Status', 'Priority', 'Budget', 'Target Date', 'Notes'];
+      const rows = records.map((r) => [
+        r.id,
+        `"${(r.name || '').replace(/"/g, '""')}"`,
+        `"${(r.client || '').replace(/"/g, '""')}"`,
+        `"${(r.category || '').replace(/"/g, '""')}"`,
+        r.status,
+        r.priority,
+        r.budget,
+        r.dueDate,
+        `"${(r.notes || '').replace(/"/g, '""')}"`
+      ]);
+      const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement('a');
+      link.setAttribute('href', encodedUri);
+      link.setAttribute('download', `nexusflow_records_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast('CSV Exported', 'Your records have been downloaded as a CSV file.', 'success');
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. FORMATTING & SECURITY UTILITIES
+    // -------------------------------------------------------------------------
+    function formatCurrency(amount) {
+      return new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'USD',
+        maximumFractionDigits: 0
+      }).format(amount || 0);
+    }
+
+    function formatDate(dateStr) {
+      if (!dateStr) return '—';
+      const [year, month, day] = dateStr.split('-').map(Number);
+      const date = new Date(year, month - 1, day);
+      return date.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric'
+      });
+    }
+
+    function getInitials(name) {
+      if (!name) return 'PR';
+      const parts = name.trim().split(/\s+/);
+      if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+      return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Boot Application
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
