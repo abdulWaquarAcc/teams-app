@@ -1,12 +1,66 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>My App</title>
-  <script src="https://res.cdn.office.net/teams-js/2.31.1/js/MicrosoftTeams.min.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My App</title>
+<script src="https://res.cdn.office.net/teams-js/2.31.1/js/MicrosoftTeams.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; background: #f5f5f8; color: #242424; padding: 24px; }
+  h1 { font-size: 22px; }
+  h2 { font-size: 15px; margin-bottom: 14px; }
+  .sub { color: #616161; font-size: 13px; margin: 4px 0 20px; }
+  .grid { display: grid; gap: 16px; margin-bottom: 16px; }
+  .kpis { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .panels { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .card { background: #fff; border: 1px solid #e6e6ea; border-radius: 10px; padding: 18px; overflow-x: auto; }
+  .label { font-size: 13px; color: #616161; }
+  .value { font-size: 30px; font-weight: 600; margin: 6px 0 2px; }
+  .note { font-size: 12px; color: #616161; }
+  .row { display: grid; grid-template-columns: 40px 1fr 32px; align-items: center; gap: 10px; font-size: 13px; margin-bottom: 12px; }
+  .bar { height: 12px; border-radius: 6px; background: #4f52b2; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #eee; }
+  th { color: #616161; font-weight: 600; }
+  .tag { padding: 3px 10px; border-radius: 12px; font-size: 12px; white-space: nowrap; }
+  .done { background: #dff6dd; color: #0e700e; }
+  .progress { background: #e8ebfa; color: #3d3e99; }
+  .pending { background: #fff4ce; color: #835c00; }
+</style>
 </head>
 <body>
-  <h1>Hello from my Teams app</h1>
+  <h1>Team Dashboard</h1>
+  <p class="sub">Weekly overview (sample data)</p>
+
+  <div class="grid kpis">
+    <div class="card"><div class="label">Total tasks</div><div class="value">48</div><div class="note">This week</div></div>
+    <div class="card"><div class="label">Completed</div><div class="value">31</div><div class="note">65% of total</div></div>
+    <div class="card"><div class="label">In progress</div><div class="value">12</div><div class="note">25% of total</div></div>
+    <div class="card"><div class="label">Pending</div><div class="value">5</div><div class="note">10% of total</div></div>
+  </div>
+
+  <div class="grid panels">
+    <div class="card">
+      <h2>Tasks completed per day</h2>
+      <div class="row"><span>Mon</span><div class="bar" style="width:50%"></div><span>5</span></div>
+      <div class="row"><span>Tue</span><div class="bar" style="width:70%"></div><span>7</span></div>
+      <div class="row"><span>Wed</span><div class="bar" style="width:40%"></div><span>4</span></div>
+      <div class="row"><span>Thu</span><div class="bar" style="width:100%"></div><span>10</span></div>
+      <div class="row"><span>Fri</span><div class="bar" style="width:50%"></div><span>5</span></div>
+    </div>
+    <div class="card">
+      <h2>Recent tasks</h2>
+      <table>
+        <tr><th>Task</th><th>Owner</th><th>Status</th></tr>
+        <tr><td>Update report</td><td>Asha</td><td><span class="tag done">Done</span></td></tr>
+        <tr><td>Client follow-up</td><td>Ravi</td><td><span class="tag progress">In progress</span></td></tr>
+        <tr><td>Fix login issue</td><td>Sara</td><td><span class="tag progress">In progress</span></td></tr>
+        <tr><td>Plan sprint</td><td>Imran</td><td><span class="tag pending">Pending</span></td></tr>
+      </table>
+    </div>
+  </div>
+
   <script>microsoftTeams.app.initialize();</script>
 </body>
 </html>
